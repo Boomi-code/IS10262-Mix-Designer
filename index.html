@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IS 10262 Mix Designer — Concrete Mix Proportioning</title>
+<style>
+  :root{--navy:#12314e;--navy2:#1d4e79;--amber:#f2a71b;--ink:#1c2b3a;--muted:#5d7186;
+    --line:#dce6ef;--bg:#f4f8fb;--ok:#157347;--bad:#b42318;--warn:#9a6508}
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 18px 48px}
+  header{background:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px),
+    linear-gradient(135deg,var(--navy),var(--navy2));background-size:32px 32px,32px 32px,cover;color:#fff;padding:38px 0 30px;margin-bottom:24px}
+  header h1{font-size:clamp(1.6rem,4vw,2.4rem);line-height:1.2}
+  header h1 span{color:var(--amber)}
+  header p{color:#cfe0ef;margin-top:8px;max-width:820px}
+  .layout{display:grid;grid-template-columns:minmax(340px,5fr) minmax(0,7fr);gap:22px;align-items:start}
+  @media(max-width:900px){.layout{grid-template-columns:1fr}}
+  .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 2px 12px rgba(18,49,78,.06);margin-bottom:20px}
+  .card h2{color:var(--navy);font-size:1.25rem;margin-bottom:4px}
+  .card h3{color:var(--navy);font-size:1.05rem;margin:18px 0 8px}
+  .ref{color:var(--muted);font-size:.92rem;margin-bottom:16px}
+  .fields{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+  @media(max-width:520px){.fields{grid-template-columns:1fr}}
+  label{font-size:.87rem;font-weight:600;color:var(--muted);display:block}
+  input,select{width:100%;margin-top:5px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;
+    font-size:1rem;color:var(--ink);background:#fbfdff}
+  input:focus,select:focus{outline:2px solid var(--amber);border-color:transparent}
+  .check{display:flex;gap:9px;align-items:flex-start;font-size:.92rem;color:var(--ink);font-weight:600}
+  .check input{width:auto;margin-top:4px}
+  .summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}
+  @media(max-width:620px){.summary{grid-template-columns:repeat(2,1fr)}}
+  .metric{background:#f7fafc;border:1px solid var(--line);border-radius:14px;padding:14px}
+  .metric small{display:block;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:.72rem}
+  .metric strong{display:block;color:var(--navy);font-size:1.35rem;line-height:1.25;margin-top:3px}
+  .metric span{color:var(--muted);font-size:.86rem}
+  table{width:100%;border-collapse:collapse;font-size:.94rem;margin:8px 0 4px}
+  th,td{padding:8px 9px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--navy);background:#f7fafc}
+  .row{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:.96rem}
+  .row b{color:var(--navy);text-align:right}
+  .verdict{margin-top:12px;padding:12px 16px;border-radius:10px;font-weight:700;font-size:.95rem}
+  .verdict.ok{background:#e6f4ec;color:var(--ok)}
+  .verdict.bad{background:#fdecea;color:var(--bad)}
+  .verdict.warn{background:#fdf3e0;color:var(--warn)}
+  .note{font-size:.88rem;color:var(--muted);margin-top:14px}
+  .actions{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}
+  .btn{background:var(--amber);color:#231600;border:none;font-weight:700;padding:11px 20px;border-radius:999px;cursor:pointer;font-size:.96rem}
+  .btn.ghost{background:#fff;color:var(--navy);border:1.5px solid var(--line)}
+  footer{color:var(--muted);font-size:.9rem;margin-top:24px}
+  @media print{.actions,.presets{display:none}.layout{grid-template-columns:1fr}body{background:#fff}.card{box-shadow:none;break-inside:avoid}}
+</style>
+</head>
+<body>
+<header><div class="wrap" style="padding-bottom:0">
+  <h1>IS 10262 <span>Mix Designer</span></h1>
+  <p>Concrete mix proportioning to IS 10262:2019 for ordinary and standard grades, with IS 456:2000 durability limits,
+     supplementary cementitious materials, chemical admixture, aggregate-moisture correction and trial-mix quantities.</p>
+</div></header>
+
+<div class="wrap">
+  <div class="actions presets">
+    <button class="btn ghost" id="presetM25" type="button">Load M25 example</button>
+    <button class="btn ghost" id="presetAnnex" type="button">Load IS 10262 Annex A M40 example</button>
+  </div>
+
+  <div class="layout">
+    <div>
+      <section class="card">
+        <h2>1. Design stipulations</h2>
+        <p class="ref">Target strength: higher of f<sub>ck</sub> + 1.65S and f<sub>ck</sub> + X (Cl. 4.2).</p>
+        <div class="fields">
+          <label>Grade of concrete
+            <select id="grade"><option>10</option><option>15</option><option>20</option><option selected>25</option><option>30</option><option>35</option><option>40</option><option>45</option><option>50</option><option>55</option><option>60</option></select></label>
+          <label>Concrete type
+            <select id="concreteType"><option value="RCC" selected>Reinforced (RCC)</option><option value="PCC">Plain (PCC)</option></select></label>
+          <label>Exposure condition
+            <select id="exposure"><option value="mild">Mild</option><option value="moderate" selected>Moderate</option><option value="severe">Severe</option><option value="verySevere">Very severe</option><option value="extreme">Extreme</option></select></label>
+          <label>Cement curve (Fig. 1)
+            <select id="cementCurve"><option value="opc33">OPC 33</option><option value="opc43">OPC 43 / PPC / PSC</option><option value="opc53" selected>OPC 53</option></select></label>
+          <label>Site control / standard deviation
+            <select id="control"><option value="good" selected>Good — tabulated S</option><option value="fair">Fair — S + 1</option><option value="custom">Use tested S below</option></select></label>
+          <label>Tested standard deviation S (N/mm²)<input id="customS" type="number" step="0.1" value="4"></label>
+          <label>Required slump (mm)<input id="slump" type="number" step="5" value="75"></label>
+          <label>Placing method
+            <select id="placing"><option value="chute" selected>Chute / manual</option><option value="pump">Pumped (CA −10%)</option></select></label>
+          <label>Nominal maximum aggregate size
+            <select id="msa"><option value="10">10 mm</option><option value="20" selected>20 mm</option><option value="40">40 mm</option></select></label>
+          <label>Coarse aggregate shape
+            <select id="shape"><option value="angular" selected>Angular / crushed</option><option value="subangular">Sub-angular (−10 kg water)</option><option value="gravelCrushed">Gravel, some crushed (−15 kg)</option><option value="rounded">Rounded gravel (−20 kg)</option></select></label>
+          <label>Fine aggregate grading zone
+            <select id="zone"><option value="I">Zone I</option><option value="II" selected>Zone II</option><option value="III">Zone III</option><option value="IV">Zone IV</option></select></label>
+          <label>Adopted w/c override (0 = automatic)<input id="wcOverride" type="number" step="0.01" value="0"></label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>2. Materials</h2>
+        <p class="ref">Use tested specific gravities for a real design. Quantities are first calculated for saturated surface-dry aggregates.</p>
+        <div class="fields">
+          <label>Specific gravity — cement<input id="sgCement" type="number" step="0.01" value="3.15"></label>
+          <label>Specific gravity — fine aggregate<input id="sgFA" type="number" step="0.01" value="2.65"></label>
+          <label>Specific gravity — coarse aggregate<input id="sgCA" type="number" step="0.01" value="2.74"></label>
+          <label>Mineral admixture (SCM)
+            <select id="scmType"><option value="none" selected>None</option><option value="flyAsh">Fly ash</option><option value="ggbs">GGBS</option><option value="silicaFume">Silica fume</option><option value="metakaolin">Metakaolin</option></select></label>
+          <label>SCM replacement (% of cementitious)<input id="scmPercent" type="number" step="1" value="0"></label>
+          <label>Specific gravity — SCM<input id="sgSCM" type="number" step="0.01" value="2.20"></label>
+          <label>Chemical admixture dosage (% cementitious)<input id="admDosage" type="number" step="0.05" value="0"></label>
+          <label>Water reduction from admixture (%)<input id="waterReduction" type="number" step="1" value="0"></label>
+          <label>Specific gravity — chemical admixture<input id="sgAdm" type="number" step="0.01" value="1.08"></label>
+        </div>
+        <p style="margin-top:14px"><label class="check"><input id="flyAshIncrease" type="checkbox" checked>
+          <span>For fly ash ≥ 20%, increase cementitious content by 10% for the first trial</span></label></p>
+      </section>
+
+      <section class="card">
+        <h2>3. Field batching</h2>
+        <p class="ref">Total moisture is measured on dry aggregate mass. 0% means oven/air-dry for this correction; moisture above absorption contributes free water.</p>
+        <div class="fields">
+          <label>Fine aggregate absorption (%)<input id="faAbsorption" type="number" step="0.1" value="1.0"></label>
+          <label>Fine aggregate total moisture (%)<input id="faMoisture" type="number" step="0.1" value="0"></label>
+          <label>Coarse aggregate absorption (%)<input id="caAbsorption" type="number" step="0.1" value="0.5"></label>
+          <label>Coarse aggregate total moisture (%)<input id="caMoisture" type="number" step="0.1" value="0"></label>
+          <label>Batch volume (m³)<input id="batchVolume" type="number" step="0.1" value="1"></label>
+        </div>
+      </section>
+    </div>
+
+    <div>
+      <section class="card">
+        <h2>Trial mix proportions</h2>
+        <p class="ref">Per cubic metre, saturated surface-dry aggregates unless stated otherwise.</p>
+        <div id="summary"></div>
+        <div id="checks"></div>
+      </section>
+
+      <section class="card">
+        <h2>Step-by-step calculation</h2>
+        <div id="steps"></div>
+      </section>
+
+      <section class="card">
+        <h2>Batch quantities</h2>
+        <div id="batch"></div>
+        <h3>Trial mixes (Cl. 5.8)</h3>
+        <p class="ref">Trial 1 is the calculated mix. Adjust water/admixture for workability at the same w/c to form Trial 2; Trials 3 and 4 keep Trial 2 water and vary w/c by about ±10%.</p>
+        <div id="trials"></div>
+        <div class="actions">
+          <button class="btn" id="printBtn" type="button">Print / save report (PDF)</button>
+          <button class="btn ghost" id="copyBtn" type="button">Copy summary</button>
+          <button class="btn ghost" id="csvBtn" type="button">Download CSV</button>
+        </div>
+        <p class="note">This app gives preliminary trial proportions for ordinary/standard concrete up to M60. It does not replace material testing,
+          trial batches, cube-strength confirmation, durability assessment for special exposures, or approval by the responsible engineer.
+          High-strength concrete (M65+), self-compacting concrete and mass concrete follow separate IS 10262 procedures and are not included.</p>
+      </section>
+    </div>
+  </div>
+
+  <footer>IS 10262:2019 mix proportioning with IS 456:2000 Table 5 durability limits. Fig. 1 w/c values are digitised approximations; enter an override when trial data or a chart reading is available.</footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = (x,d=0) => Number(x).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
+const clamp = (x,a,b) => Math.min(b,Math.max(a,x));
+
+const EXPOSURE = {
+  mild:{label:'Mild', PCC:{minCement:220,maxWC:0.60,minGrade:0}, RCC:{minCement:300,maxWC:0.55,minGrade:20}},
+  moderate:{label:'Moderate', PCC:{minCement:240,maxWC:0.60,minGrade:15}, RCC:{minCement:300,maxWC:0.50,minGrade:25}},
+  severe:{label:'Severe', PCC:{minCement:250,maxWC:0.50,minGrade:20}, RCC:{minCement:320,maxWC:0.45,minGrade:30}},
+  verySevere:{label:'Very severe', PCC:{minCement:260,maxWC:0.45,minGrade:20}, RCC:{minCement:340,maxWC:0.45,minGrade:35}},
+  extreme:{label:'Extreme', PCC:{minCement:280,maxWC:0.40,minGrade:25}, RCC:{minCement:360,maxWC:0.40,minGrade:40}}
+};
+const BASE_WATER = {10:208,20:186,40:165};
+const AIR = {10:0.015,20:0.010,40:0.008};
+const SHAPE_ADJ = {angular:0,subangular:-10,gravelCrushed:-15,rounded:-20};
+const CA_FRACTION = {
+  10:{I:0.48,II:0.50,III:0.52,IV:0.54},
+  20:{I:0.60,II:0.62,III:0.64,IV:0.66},
+  40:{I:0.69,II:0.71,III:0.73,IV:0.75}
+};
+/* Digitised readings from IS 10262:2019 Fig. 1: [28-day strength, free w/c] */
+const WC_CURVES = {
+  opc33:[[15.78,0.615],[20.78,0.550],[26.60,0.475],[31.60,0.435],[38.25,0.375],[43.25,0.345],[48.25,0.310],[53.25,0.285],[58.25,0.260]],
+  opc43:[[20.78,0.615],[26.60,0.535],[31.60,0.485],[38.25,0.420],[43.25,0.390],[48.25,0.355],[53.25,0.320],[58.25,0.295],[63.25,0.265]],
+  opc53:[[26.60,0.610],[31.60,0.560],[38.25,0.485],[43.25,0.448],[48.25,0.405],[53.25,0.370],[58.25,0.340],[63.25,0.310],[68.25,0.285]]
+};
+const SCM_LABEL = {none:'SCM',flyAsh:'Fly ash',ggbs:'GGBS',silicaFume:'Silica fume',metakaolin:'Metakaolin'};
+
+function assumedS(grade){
+  if (grade<=15) return 3.5;
+  if (grade<=25) return 4.0;
+  if (grade<=60) return 5.0;
+  return 6.0;
+}
+function xFactor(grade){
+  if (grade<=15) return 5.0;
+  if (grade<=25) return 5.5;
+  if (grade<=60) return 6.5;
+  return 8.0;
+}
+function wcFromCurve(curve,target){
+  const pts=WC_CURVES[curve];
+  let a,b;
+  if (target<=pts[0][0]){a=pts[0];b=pts[1];}
+  else if (target>=pts[pts.length-1][0]){a=pts[pts.length-2];b=pts[pts.length-1];}
+  else for(let i=1;i<pts.length;i++) if(target<=pts[i][0]){a=pts[i-1];b=pts[i];break;}
+  const f=(Math.log(target)-Math.log(a[0]))/(Math.log(b[0])-Math.log(a[0]));
+  return clamp(a[1]+f*(b[1]-a[1]),0.25,0.75);
+}
+
+function calculateMix(v){
+  const grade=+v.grade, exposure=EXPOSURE[v.exposure], limits=exposure[v.concreteType];
+  const s = v.control==='custom' ? +v.customS : assumedS(grade)+(v.control==='fair'?1:0);
+  const x=xFactor(grade);
+  const targetByS=grade+1.65*s, targetByX=grade+x, target=Math.max(targetByS,targetByX);
+  const strengthWC=wcFromCurve(v.cementCurve,target);
+  const override=+v.wcOverride;
+  const selectedWC=override>0?override:Math.min(strengthWC,limits.maxWC);
+
+  const baseWater=BASE_WATER[v.msa], shapeAdj=SHAPE_ADJ[v.shape];
+  const slumpFactor=1+0.03*((+v.slump-50)/25);
+  const waterBeforeAdm=(baseWater+shapeAdj)*slumpFactor;
+  const water=waterBeforeAdm*(1-(+v.waterReduction)/100);
+
+  const cementAdj=v.msa==10?40:v.msa==40?-30:0;
+  const minCementitious=limits.minCement+cementAdj;
+  let cementitious=water/selectedWC;
+  let flyAshIncreased=false;
+  if(v.scmType==='flyAsh' && +v.scmPercent>=20 && v.flyAshIncrease){
+    cementitious*=1.10; flyAshIncreased=true;
+  }
+  let minGoverned=false;
+  if(cementitious<minCementitious){cementitious=minCementitious;minGoverned=true;}
+  const actualWC=water/cementitious;
+  const scmPercent=v.scmType==='none'?0:clamp(+v.scmPercent,0,90);
+  const scm=cementitious*scmPercent/100;
+  const cement=cementitious-scm;
+  const admixture=cementitious*(+v.admDosage)/100;
+
+  function quantities(wc,cemTotal){
+    const scmMass=cemTotal*scmPercent/100, cemMass=cemTotal-scmMass;
+    const admMass=cemTotal*(+v.admDosage)/100;
+    const baseFrac=CA_FRACTION[v.msa][v.zone];
+    let caFrac=baseFrac+(0.50-wc)/0.05*0.01;
+    if(v.placing==='pump') caFrac*=0.90;
+    caFrac=clamp(caFrac,0.30,0.85);
+    const volCement=cemMass/(+v.sgCement*1000);
+    const volSCM=scmMass>0?scmMass/(+v.sgSCM*1000):0;
+    const volWater=water/1000;
+    const volAdm=admMass>0?admMass/(+v.sgAdm*1000):0;
+    const air=AIR[v.msa];
+    const volAgg=1-air-volCement-volSCM-volWater-volAdm;
+    const ca=volAgg*caFrac*(+v.sgCA)*1000;
+    const fa=volAgg*(1-caFrac)*(+v.sgFA)*1000;
+    return {wc,cementitious:cemTotal,cement:cemMass,scm:scmMass,water,admixture:admMass,fa,ca,
+      baseFrac,caFrac,volCement,volSCM,volWater,volAdm,air,volAgg,
+      density:cemTotal+water+admMass+fa+ca};
+  }
+  const mix=quantities(actualWC,cementitious);
+
+  function field(q){
+    const dryFA=q.fa/(1+(+v.faAbsorption)/100), dryCA=q.ca/(1+(+v.caAbsorption)/100);
+    const batchFA=dryFA*(1+(+v.faMoisture)/100), batchCA=dryCA*(1+(+v.caMoisture)/100);
+    const batchWater=q.water+dryFA*((+v.faAbsorption)-(+v.faMoisture))/100
+                           +dryCA*((+v.caAbsorption)-(+v.caMoisture))/100;
+    return {...q,dryFA,dryCA,batchFA,batchCA,batchWater};
+  }
+  const fieldMix=field(mix);
+  const trials=[0.9,1,1.1].map(f=>{
+    const wc=actualWC*f;
+    return field(quantities(wc,water/wc));
+  });
+
+  const checks=[];
+  if(limits.minGrade && grade<limits.minGrade)
+    checks.push(['bad',`M${grade} is below the IS 456 minimum grade M${limits.minGrade} for ${exposure.label.toLowerCase()} exposure (${v.concreteType}).`]);
+  if(actualWC>limits.maxWC+0.0005)
+    checks.push(['bad',`Adopted w/c ${actualWC.toFixed(3)} exceeds the durability maximum ${limits.maxWC.toFixed(2)}.`]);
+  if(override>0 && override>strengthWC+0.005)
+    checks.push(['warn',`Override w/c ${override.toFixed(3)} is higher than the Fig. 1 strength estimate ${strengthWC.toFixed(3)}; confirm by trials.`]);
+  if(cement>450)
+    checks.push(['warn',`Cement (excluding SCM) is ${fmt(cement)} kg/m³, above 450 kg/m³; special consideration is required (IS 456 Cl. 8.2.4.2).`]);
+  if(v.zone==='IV' && v.concreteType==='RCC')
+    checks.push(['warn','Zone IV fine aggregate should not be used in reinforced concrete unless trials establish suitability.']);
+  if(+v.slump<25 || +v.slump>150)
+    checks.push(['warn','Slump is outside the usual 25–150 mm range for this procedure; verify workability by trial.']);
+  if(+v.waterReduction>30)
+    checks.push(['warn','Water reduction above 30% needs admixture trial evidence at the proposed dosage.']);
+  if(mix.volAgg<=0.35)
+    checks.push(['bad','Aggregate volume is unusually low; check w/c, water, cementitious content and specific gravities.']);
+  if(!checks.length)
+    checks.push(['ok','Durability limits are satisfied for the selected exposure. Confirm the mix with Trial Mixes 1–4 and cube tests.']);
+  else if(!checks.some(c=>c[0]==='bad'))
+    checks.push(['warn','Review the warning above before adopting this trial mix.']);
+
+  return {grade,exposure,limits,s,x,targetByS,targetByX,target,strengthWC,selectedWC,actualWC,
+    baseWater,shapeAdj,slumpFactor,waterBeforeAdm,water,cementAdj,minCementitious,
+    flyAshIncreased,minGoverned,scmPercent,mix,fieldMix,trials,checks,
+    bagsPerM3:cement/50,ratioFA:mix.fa/cement,ratioCA:mix.ca/cement};
+}
+
+function readInputs(){
+  const ids=['grade','concreteType','exposure','cementCurve','control','customS','slump','placing','msa','shape','zone','wcOverride',
+    'sgCement','sgFA','sgCA','scmType','scmPercent','sgSCM','admDosage','waterReduction','sgAdm',
+    'faAbsorption','faMoisture','caAbsorption','caMoisture','batchVolume'];
+  const v={}; ids.forEach(id=>v[id]=$(id).value); v.flyAshIncrease=$('flyAshIncrease').checked; return v;
+}
+let lastResult=null,lastInputs=null;
+function metric(label,value,unit){return `<div class="metric"><small>${label}</small><strong>${value}</strong><span>${unit}</span></div>`}
+function row(k,v){return `<div class="row"><span>${k}</span><b>${v}</b></div>`}
+
+function render(){
+  const v=readInputs(), r=calculateMix(v); lastResult=r; lastInputs=v;
+  const q=r.mix, scmName=SCM_LABEL[v.scmType];
+  $('summary').innerHTML=`<div class="summary">
+    ${metric('Cement',fmt(q.cement),'kg/m³')}
+    ${q.scm>0?metric(scmName,fmt(q.scm),'kg/m³'):metric('Cementitious',fmt(q.cementitious),'kg/m³')}
+    ${metric('Free water',fmt(q.water),'kg/m³')}
+    ${metric('Fine aggregate',fmt(q.fa),'kg/m³ SSD')}
+    ${metric('Coarse aggregate',fmt(q.ca),'kg/m³ SSD')}
+    ${metric('Admixture',fmt(q.admixture,2),'kg/m³')}
+  </div>
+  ${row('Mix ratio by mass (cement : FA : CA)',`1 : ${fmt(r.ratioFA,2)} : ${fmt(r.ratioCA,2)}`)}
+  ${row('Water-cementitious ratio',fmt(r.actualWC,3))}
+  ${row('Cement bags',fmt(r.bagsPerM3,2)+' bags/m³')}
+  ${row('Fresh density (calculated)',fmt(q.density)+' kg/m³')}`;
+  $('checks').innerHTML=r.checks.map(c=>`<div class="verdict ${c[0]}">${c[1]}</div>`).join('');
+
+  $('steps').innerHTML=
+    row('1. Target mean strength',`max(${fmt(r.targetByS,2)}, ${fmt(r.targetByX,2)}) = ${fmt(r.target,2)} N/mm²`)+
+    row('Standard deviation S / factor X',`${fmt(r.s,1)} / ${fmt(r.x,1)} N/mm²`)+
+    row('2. w/c from Fig. 1 (strength)',fmt(r.strengthWC,3))+
+    row('Maximum w/c for durability',fmt(r.limits.maxWC,2))+
+    row('Selected w/c',fmt(r.selectedWC,3))+
+    row('3. Base water (Table 4)',fmt(r.baseWater)+' kg/m³')+
+    row('Shape adjustment',fmt(r.shapeAdj)+' kg/m³')+
+    row('Slump adjustment factor',fmt(r.slumpFactor,3))+
+    row('Water before admixture',fmt(r.waterBeforeAdm,1)+' kg/m³')+
+    row('Design free water',fmt(r.water,1)+' kg/m³')+
+    row('4. Minimum cementitious content',fmt(r.minCementitious)+' kg/m³')+
+    row('Cementitious content adopted',fmt(q.cementitious,1)+' kg/m³'+(r.minGoverned?' (minimum governs)':r.flyAshIncreased?' (incl. 10% fly-ash increase)':''))+
+    row('Actual water-cementitious ratio',fmt(r.actualWC,3))+
+    row('5. Entrapped air',fmt(q.air*100,1)+'%')+
+    row('Coarse aggregate fraction (Table 5)',fmt(q.baseFrac,3)+' → '+fmt(q.caFrac,3))+
+    row('Volume of all aggregate',fmt(q.volAgg,3)+' m³')+
+    row('Volume check',fmt(q.air+q.volCement+q.volSCM+q.volWater+q.volAdm+q.volAgg,3)+' m³');
+
+  const vol=+v.batchVolume||1, f=r.fieldMix, perBag=50/q.cement;
+  const batchRows=[
+    ['Cement',q.cement,q.cement*vol,50],
+    ...(q.scm>0?[[scmName,q.scm,q.scm*vol,q.scm*perBag]]:[]),
+    ['Fine aggregate (field mass)',f.batchFA,f.batchFA*vol,f.batchFA*perBag],
+    ['Coarse aggregate (field mass)',f.batchCA,f.batchCA*vol,f.batchCA*perBag],
+    ['Water to add at mixer',f.batchWater,f.batchWater*vol,f.batchWater*perBag],
+    ['Chemical admixture',q.admixture,q.admixture*vol,q.admixture*perBag]
+  ];
+  $('batch').innerHTML=`<table><thead><tr><th>Material</th><th>kg/m³</th><th>kg for ${fmt(vol,2)} m³</th><th>kg per 50 kg cement</th></tr></thead>
+    <tbody>${batchRows.map(x=>`<tr><td>${x[0]}</td><td>${fmt(x[1],1)}</td><td>${fmt(x[2],1)}</td><td>${fmt(x[3],1)}</td></tr>`).join('')}</tbody></table>
+    <p class="note">SSD aggregate masses are FA ${fmt(q.fa)} kg/m³ and CA ${fmt(q.ca)} kg/m³. Field masses and mixer water above include the entered absorption/moisture correction.</p>`;
+
+  $('trials').innerHTML=`<table><thead><tr><th>Trial</th><th>w/c</th><th>Cement</th>${q.scm>0?`<th>${scmName}</th>`:''}<th>Water</th><th>FA</th><th>CA</th><th>Admix.</th></tr></thead>
+    <tbody>${r.trials.map((t,i)=>`<tr><td>${i===0?'3 (−10%)':i===1?'1 / 2 (selected)':'4 (+10%)'}</td><td>${fmt(t.wc,3)}</td><td>${fmt(t.cement)}</td>${q.scm>0?`<td>${fmt(t.scm)}</td>`:''}<td>${fmt(t.water)}</td><td>${fmt(t.fa)}</td><td>${fmt(t.ca)}</td><td>${fmt(t.admixture,2)}</td></tr>`).join('')}</tbody></table>
+    <p class="note">Trial quantities are kg/m³ on SSD aggregate basis, at the same free-water content.</p>`;
+}
+
+function setValues(obj){
+  Object.entries(obj).forEach(([id,val])=>{ if(id==='flyAshIncrease') $(id).checked=!!val; else $(id).value=val; });
+  render();
+}
+function summaryText(){
+  const r=lastResult,q=r.mix,v=lastInputs;
+  return `IS 10262:2019 trial mix — M${r.grade}, ${r.exposure.label} exposure, ${v.concreteType}\n`+
+  `Target mean strength ${r.target.toFixed(2)} N/mm², w/c ${r.actualWC.toFixed(3)}\n`+
+  `Per m³: cement ${Math.round(q.cement)} kg, ${q.scm>0?SCM_LABEL[v.scmType]+' '+Math.round(q.scm)+' kg, ':''}`+
+  `water ${Math.round(q.water)} kg, FA ${Math.round(q.fa)} kg, CA ${Math.round(q.ca)} kg, admixture ${q.admixture.toFixed(2)} kg\n`+
+  `Ratio 1 : ${r.ratioFA.toFixed(2)} : ${r.ratioCA.toFixed(2)}. Confirm by trial mixes and cube tests.`;
+}
+
+if (typeof document!=='undefined'){
+  document.querySelectorAll('input,select').forEach(el=>el.addEventListener('input',render));
+  $('presetM25').addEventListener('click',()=>setValues({
+    grade:25,concreteType:'RCC',exposure:'moderate',cementCurve:'opc53',control:'good',slump:75,placing:'chute',msa:20,
+    shape:'angular',zone:'II',wcOverride:0,sgCement:3.15,sgFA:2.65,sgCA:2.74,scmType:'none',scmPercent:0,
+    admDosage:0,waterReduction:0,faAbsorption:1,faMoisture:0,caAbsorption:0.5,caMoisture:0,batchVolume:1}));
+  $('presetAnnex').addEventListener('click',()=>setValues({
+    grade:40,concreteType:'RCC',exposure:'severe',cementCurve:'opc43',control:'good',slump:75,placing:'chute',msa:20,
+    shape:'angular',zone:'II',wcOverride:0.36,sgCement:2.88,sgFA:2.65,sgCA:2.74,scmType:'none',scmPercent:0,
+    admDosage:1,waterReduction:23,sgAdm:1.145,faAbsorption:1,faMoisture:0,caAbsorption:0.5,caMoisture:0,batchVolume:1}));
+  $('printBtn').addEventListener('click',()=>window.print());
+  $('copyBtn').addEventListener('click',async()=>{
+    try{await navigator.clipboard.writeText(summaryText());$('copyBtn').textContent='Copied';}
+    catch(e){$('copyBtn').textContent='Copy failed';}
+    setTimeout(()=>$('copyBtn').textContent='Copy summary',1600);
+  });
+  $('csvBtn').addEventListener('click',()=>{
+    const r=lastResult,q=r.mix,f=r.fieldMix;
+    const csv=['Material,kg_per_m3_SSD,kg_per_m3_field',`Cement,${q.cement.toFixed(1)},${q.cement.toFixed(1)}`,
+      ...(q.scm>0?[[SCM_LABEL[lastInputs.scmType],q.scm.toFixed(1),q.scm.toFixed(1)].join(',')]:[]),
+      `Fine aggregate,${q.fa.toFixed(1)},${f.batchFA.toFixed(1)}`,`Coarse aggregate,${q.ca.toFixed(1)},${f.batchCA.toFixed(1)}`,
+      `Water,${q.water.toFixed(1)},${f.batchWater.toFixed(1)}`,`Admixture,${q.admixture.toFixed(2)},${q.admixture.toFixed(2)}`].join('\n');
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+    a.download=`IS10262-M${r.grade}-mix.csv`;a.click();URL.revokeObjectURL(a.href);
+  });
+  render();
+}
+if (typeof window!=='undefined') window.MixDesign={calculateMix,assumedS,xFactor,wcFromCurve};
+</script>
+</body>
+</html>
